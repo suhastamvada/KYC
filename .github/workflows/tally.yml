@@ -15,8 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch proposal discussions and write data/proposals.json
+      - name: Fetch proposal discussions and write vote snapshots
         uses: actions/github-script@v7
+        env:
+          WORKER_TALLY_URL: ${{ vars.WORKER_TALLY_URL }}
         with:
           script: |
             const query = `
@@ -29,6 +31,7 @@ jobs:
                       url
                       number
                       createdAt
+                      lastEditedAt
                       category { name }
                       comments { totalCount }
                       reactionGroups {
@@ -48,42 +51,113 @@ jobs:
               cursor = d.pageInfo.hasNextPage ? d.pageInfo.endCursor : null;
             } while (cursor);
 
-            const proposals = all
+            const githubProposals = all
               .filter(n => n.category && n.category.name === "Proposals")
               .map(n => {
                 const get = c => {
                   const g = n.reactionGroups.find(r => r.content === c);
                   return g ? g.reactors.totalCount : 0;
                 };
+                const up = get("THUMBS_UP");
+                const down = get("THUMBS_DOWN");
                 return {
                   title: n.title,
                   url: n.url,
                   number: n.number,
                   createdAt: n.createdAt,
+                  lastEditedAt: n.lastEditedAt || n.createdAt,
                   comments: n.comments.totalCount,
-                  up: get("THUMBS_UP"),
-                  down: get("THUMBS_DOWN"),
-                  net: get("THUMBS_UP") - get("THUMBS_DOWN"),
+                  githubUp: up,
+                  githubDown: down,
+                  up,
+                  down,
+                  net: up - down,
+                };
+              });
+
+            let workerByNumber = {};
+            const workerUrl = (process.env.WORKER_TALLY_URL || "").replace(/\/+$/, "");
+            if (workerUrl) {
+              try {
+                const res = await fetch(`${workerUrl}/api/tally`, { headers: { Accept: "application/json" } });
+                if (res.ok) {
+                  const payload = await res.json();
+                  for (const p of payload.proposals || []) workerByNumber[p.number] = p;
+                  core.info(`Pulled Worker tally for ${Object.keys(workerByNumber).length} proposals`);
+                } else {
+                  core.warning(`Worker tally HTTP ${res.status}; continuing with GitHub counts only`);
+                }
+              } catch (err) {
+                core.warning(`Worker tally fetch failed: ${err}. Continuing with GitHub counts only`);
+              }
+            }
+
+            const proposals = githubProposals
+              .map(p => {
+                const extra = workerByNumber[p.number];
+                const googleUp = extra?.portal?.googleUp || 0;
+                const googleDown = extra?.portal?.googleDown || 0;
+                const up = p.githubUp + googleUp;
+                const down = p.githubDown + googleDown;
+                return {
+                  title: extra?.title || p.title,
+                  url: p.url,
+                  number: p.number,
+                  createdAt: p.createdAt,
+                  lastEditedAt: extra?.lastRevisionAt || p.lastEditedAt,
+                  comments: p.comments,
+                  up,
+                  down,
+                  net: up - down,
+                  githubUp: p.githubUp,
+                  githubDown: p.githubDown,
+                  googleUp,
+                  googleDown,
+                  amendments: extra?.amendments || { total: 0, amendments: 0, objections: 0 },
+                  sustainedSupport: extra?.sustainedSupport || null,
+                  anomalies: extra?.anomalies || [],
                 };
               })
               .sort((a, b) => b.net - a.net);
 
             const fs = require("fs");
             fs.mkdirSync("data", { recursive: true });
+            const generatedAt = new Date().toISOString();
             fs.writeFileSync(
               "data/proposals.json",
-              JSON.stringify(
-                { generatedAt: new Date().toISOString(), proposals },
-                null,
-                2
-              ) + "\n"
+              JSON.stringify({ generatedAt, proposals }, null, 2) + "\n"
             );
+
+            const historyPath = "data/vote-history.json";
+            let history = { snapshots: [] };
+            if (fs.existsSync(historyPath)) {
+              try { history = JSON.parse(fs.readFileSync(historyPath, "utf8")); }
+              catch { history = { snapshots: [] }; }
+            }
+            if (!Array.isArray(history.snapshots)) history.snapshots = [];
+            history.snapshots.push({
+              at: generatedAt,
+              proposals: proposals.map(p => ({
+                number: p.number,
+                up: p.up,
+                down: p.down,
+                net: p.net,
+                githubUp: p.githubUp,
+                githubDown: p.githubDown,
+                googleUp: p.googleUp,
+                googleDown: p.googleDown,
+                lastEditedAt: p.lastEditedAt,
+              })),
+            });
+            const cutoff = Date.now() - 180 * 24 * 60 * 60 * 1000;
+            history.snapshots = history.snapshots.filter(s => Date.parse(s.at) >= cutoff);
+            fs.writeFileSync(historyPath, JSON.stringify(history, null, 2) + "\n");
 
       - name: Commit if changed
         run: |
           git config user.name "vote-tally-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/proposals.json
+          git add data/proposals.json data/vote-history.json
           if ! git diff --cached --quiet; then
             git commit -m "chore: update vote tally"
             git push
