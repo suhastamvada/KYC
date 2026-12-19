@@ -43,8 +43,30 @@ The `site/CNAME` file is already in place so deploys keep the domain.
   court records, credible press. This is your credibility on day one.
 - Pin a welcome discussion linking CONTRIBUTING.md and GOVERNANCE.md.
 
+## 7. Optional: on-site portal (Worker + D1)
+
+The GitHub Pages site works without this step. To let citizens submit,
+vote, and file amendments on suhastamvada.com:
+
+1. Follow [`worker/README.md`](./worker/README.md) to create the D1
+   database, OAuth apps, Turnstile widget, and Worker secrets.
+2. Deploy with `npx wrangler deploy` from `worker/`.
+3. Set `API_BASE` in `site/index.html` to the Worker origin and push.
+4. Optionally set the GitHub Actions variable `WORKER_TALLY_URL` to the
+   same origin so the 6-hour tally merges Google votes and writes
+   `data/vote-history.json` snapshots.
+
+Required Worker secrets: `SESSION_SECRET`, `HASH_PEPPER`,
+`TOKEN_ENCRYPTION_KEY`, `ALTCHA_HMAC_KEY`, `GITHUB_CLIENT_ID`,
+`GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`GITHUB_BOT_TOKEN`, `TURNSTILE_SECRET`.
+
+Required binding: D1 database `kyc` bound as `DB`.
+
 ## Launch checklist
 - [ ] Repo public, Discussions on, **Proposals** category exists
 - [ ] Tally workflow ran and committed `data/proposals.json`
 - [ ] Site live on Pages, REPO constant set, domain resolving with HTTPS
 - [ ] Seeds cited, launch date set, welcome post pinned
+- [ ] Optional: Worker deployed, `API_BASE` set, OAuth/Turnstile secrets in place
+

@@ -1,0 +1,43 @@
+name = "kyc-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-19"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+# Custom domain on the tamvada.me zone. This account has no workers.dev subdomain.
+[[routes]]
+pattern = "kyc-api.tamvada.me"
+custom_domain = true
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.05
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kyc"
+database_id = "3ca236f1-a80e-474a-a77d-576cf94972b6"
+migrations_dir = "migrations"
+
+[vars]
+GITHUB_OWNER = "suhastamvada"
+GITHUB_REPO = "KYC"
+GITHUB_CATEGORY_NAME = "Proposals"
+FRONTEND_URL = "https://suhastamvada.com"
+ALLOWED_ORIGINS = "https://suhastamvada.com,https://www.suhastamvada.com,http://localhost:8000,http://127.0.0.1:8000"
+TURNSTILE_HOSTNAMES = "suhastamvada.com,www.suhastamvada.com"
+TURNSTILE_SITEKEY = "0x4AAAAAAG4D0XME8dn11flX"
+ENVIRONMENT = "production"
+COOKIE_SAMESITE = "None"
+MIN_FORM_MS = "3000"
+MAX_FORM_MS = "7200000"
+ALTCHA_MAX_NUMBER = "80000"
+RATE_LIMIT_WINDOW_SEC = "600"
+RATE_LIMIT_MAX = "30"

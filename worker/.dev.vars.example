@@ -1,0 +1,11 @@
+SESSION_SECRET=replace-with-32+-random-bytes
+HASH_PEPPER=replace-with-32+-random-bytes
+TOKEN_ENCRYPTION_KEY=replace-with-32-byte-hex-or-passphrase
+ALTCHA_HMAC_KEY=replace-with-32+-random-bytes
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GITHUB_BOT_TOKEN=
+TURNSTILE_SECRET=
+TURNSTILE_SITEKEY=

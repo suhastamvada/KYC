@@ -16,10 +16,14 @@ political party, or official consultation process.**
    [GitHub Discussions → Proposals](../../discussions/categories/proposals)
    using the required template (problem → evidence → proposed reform →
    tradeoffs).
-3. **Voting** happens with 👍 / 👎 reactions on proposal discussions. A
-   scheduled GitHub Action tallies reactions into
-   [`data/proposals.json`](./data/proposals.json), which powers the public
-   site. All votes are public and auditable.
+3. **Voting** happens with 👍 / 👎 reactions on proposal discussions, and
+   — once the Worker API is configured — on
+   [suhastamvada.com](https://suhastamvada.com) after GitHub or Google
+   sign-in. A scheduled GitHub Action tallies reactions into
+   [`data/proposals.json`](./data/proposals.json) and appends snapshots to
+   [`data/vote-history.json`](./data/vote-history.json). GitHub remains the
+   public record. Google-authenticated votes are stored in D1 and merged
+   into the tally.
 4. **Merging** is done by maintainers on a monthly cadence, following the
    published criteria in [GOVERNANCE.md](./GOVERNANCE.md). Vote counts inform
    merges; they do not automate them. Every merge is recorded in
@@ -31,7 +35,9 @@ political party, or official consultation process.**
   [`draft/00-preamble.md`](./draft/00-preamble.md)
 - 🗳️ Vote on open proposals:
   [Discussions → Proposals](../../discussions/categories/proposals)
+  or on the public site when the portal API is live
 - ✍️ Submit a proposal: read [CONTRIBUTING.md](./CONTRIBUTING.md) first
+- 🔧 Portal API setup: [worker/README.md](./worker/README.md)
 - 🔧 Fix errors or improve sourcing in the draft: open a pull request
 
 ## Principles

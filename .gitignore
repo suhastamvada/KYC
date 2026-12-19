@@ -1,2 +1,6 @@
 .DS_Store
 kyc-site-preview.html
+worker/node_modules/
+worker/.wrangler/
+worker/.dev.vars
+worker/dist/
