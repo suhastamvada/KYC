@@ -10,8 +10,10 @@ before launch so the rules cannot be changed mid-game without a visible commit.
   project grows, 2–4 additional maintainers with relevant backgrounds
   (education, law, policy, exam administration) will be added by public
   nomination.
-- **Contributors**: anyone with a GitHub account. May propose, vote, comment,
-  and open pull requests against the draft.
+- **Contributors**: anyone who can sign in with GitHub, or with Google during
+  the current pilot. GitHub remains required to open pull requests against
+  the draft. Anon Aadhaar is paused; accounts carry `verification_tier=oauth`
+  until that tier is enabled.
 
 ## The merge cycle
 
@@ -44,9 +46,14 @@ made auditable through the changelog.
 
 ## Anti-manipulation measures
 
-- Voting requires a GitHub account; all reactions are publicly attributable.
+- GitHub votes are publicly attributable reactions. Google-authenticated
+  votes are stored as one-vote-per-account records and posted to the public
+  tally; Discussion comments from Google users are published by the KYC bot
+  with the author's display name.
 - Tallies (in `data/proposals.json`) record counts per proposal; anyone can
-  independently verify them against the Discussions page.
+  independently verify GitHub reactions against the Discussions page.
+  Timestamped snapshots in `data/vote-history.json` support the 21-day
+  sustained-support check.
 - If a cycle shows evidence of coordinated inauthentic voting (mass
   new-account reactions, vote spikes correlated with off-platform calls to
   brigade), the maintainer may discount those votes and must say so, with

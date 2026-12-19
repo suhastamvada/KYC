@@ -23,6 +23,7 @@
     --marigold:#B87A17; --muted:#6E7280; --card:#FFFFFF;
   }
   *{box-sizing:border-box}
+  [hidden]{display:none !important}
   html{scroll-behavior:smooth}
   body{
     margin:0; background:var(--paper); color:var(--ink);
@@ -44,7 +45,7 @@
   .mast .stamp b{color:var(--omr); font-weight:500}
   .notice{font-size:13px; color:var(--muted); padding:8px 0 26px; text-align:center}
 
-  nav{display:flex; gap:22px; justify-content:center; padding:12px 0;
+  nav{display:flex; gap:22px; justify-content:center; flex-wrap:wrap; padding:12px 0;
     font-family:"IBM Plex Mono",monospace; font-size:13px; letter-spacing:.06em;
     text-transform:uppercase}
   nav a{color:var(--ink); text-decoration:none; border-bottom:2px solid transparent; padding-bottom:2px}
@@ -73,6 +74,37 @@
   .empty{border:1.5px dashed var(--rule); border-radius:6px; padding:26px 20px;
     color:var(--muted); font-size:15px; background:transparent}
   .updated{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted); margin-top:10px}
+
+  /* Portal (progressive enhancement when the Worker API is configured) */
+  .portal-bar{display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center;
+    padding:10px 0 0; font-size:14px}
+  .portal-bar .who{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted)}
+  button, .btn{
+    font-family:"Public Sans",system-ui,sans-serif; font-size:14px; cursor:pointer;
+    border:1px solid var(--ink); background:var(--card); color:var(--ink);
+    border-radius:4px; padding:6px 12px;
+  }
+  button.primary{background:var(--ink); color:var(--paper)}
+  button.vote{min-width:64px}
+  button.vote.active{background:var(--omr); border-color:var(--omr); color:#fff}
+  button:disabled{opacity:.5; cursor:not-allowed}
+  .form-card{background:var(--card); border:1px solid var(--rule); border-radius:6px;
+    padding:20px; margin:18px 0}
+  .form-card label, .amend-form label{display:block; font-size:13px; font-weight:600; margin:12px 0 4px}
+  .form-card input[type=text], .form-card textarea, .form-card select,
+  .amend-form input[type=text], .amend-form textarea, .amend-form select{
+    width:100%; border:1px solid var(--rule); border-radius:4px; padding:8px 10px;
+    font:inherit; background:var(--paper); color:var(--ink)
+  }
+  .form-card textarea, .amend-form textarea{min-height:88px; resize:vertical}
+  .hp{position:absolute; left:-10000px; width:1px; height:1px; overflow:hidden}
+  .hint{font-size:13px; color:var(--muted); margin:8px 0}
+  .status-line{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted); margin-top:8px}
+  .anomaly{color:var(--marigold); font-size:13px; margin-top:8px}
+  .clock{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted); margin-top:6px}
+  .drawer{border-top:1px dashed var(--rule); margin-top:12px; padding-top:12px}
+  .amend{border:1px solid var(--rule); border-radius:4px; padding:10px 12px; margin:8px 0; background:var(--paper)}
+  .amend .tag{font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--omr)}
 
   /* Draft */
   .draft-doc{background:var(--card); border:1px solid var(--rule); border-radius:6px;
@@ -106,9 +138,16 @@
     <nav aria-label="Sections">
       <a href="#manifesto">Manifesto</a>
       <a href="#proposals">Proposals</a>
+      <a href="#submit" id="nav-submit" hidden>Submit</a>
       <a href="#draft">The Draft</a>
       <a href="#how">How it works</a>
     </nav>
+    <div class="portal-bar" id="portal-bar" hidden>
+      <span class="who" id="who">Not signed in</span>
+      <button type="button" id="btn-github">Sign in with GitHub</button>
+      <button type="button" id="btn-google">Sign in with Google</button>
+      <button type="button" id="btn-logout" hidden>Sign out</button>
+    </div>
   </div>
 </header>
 
@@ -124,11 +163,38 @@
 
   <section id="proposals">
     <h2 class="sec">Open proposals</h2>
-    <p class="sec-sub">Ranked by net support (👍 − 👎). Voting happens on GitHub — one account, one vote, publicly attributable.</p>
+    <p class="sec-sub" id="prop-sub">Ranked by net support (👍 − 👎). Voting happens on GitHub — one account, one vote, publicly attributable.</p>
     <div id="prop-list" aria-live="polite">
       <div class="empty">Loading proposals…</div>
     </div>
     <div class="updated" id="updated"></div>
+  </section>
+
+  <section id="submit" hidden>
+    <h2 class="sec">Submit a proposal</h2>
+    <p class="sec-sub">The same five-part template used on GitHub. The Worker opens a Discussion so the public record stays on GitHub.</p>
+    <form class="form-card" id="proposal-form">
+      <label for="p-title">Title</label>
+      <input id="p-title" name="title" type="text" required maxlength="180">
+      <label for="p-problem">Problem</label>
+      <textarea id="p-problem" name="problem" required></textarea>
+      <label for="p-evidence">Evidence</label>
+      <textarea id="p-evidence" name="evidence" required></textarea>
+      <label for="p-reform">Proposed reform</label>
+      <textarea id="p-reform" name="reform" required></textarea>
+      <label for="p-tradeoffs">Tradeoffs and risks</label>
+      <textarea id="p-tradeoffs" name="tradeoffs" required></textarea>
+      <label for="p-affected">Affected parties</label>
+      <textarea id="p-affected" name="affected" required></textarea>
+      <div class="hp" aria-hidden="true">
+        <label for="p-website">Website</label>
+        <input id="p-website" name="website" type="text" tabindex="-1" autocomplete="off">
+      </div>
+      <div id="proposal-turnstile" class="hint"></div>
+      <p class="hint" id="proposal-pow">Proof-of-work runs when you submit.</p>
+      <button class="primary" type="submit">Submit proposal</button>
+      <div class="status-line" id="proposal-status"></div>
+    </form>
   </section>
 
   <section id="draft">
@@ -162,6 +228,9 @@
 /* ── Edit this one line after creating your repo ─────────────────── */
 const REPO = "suhastamvada/KYC";
 const BRANCH = "main";
+/* Set this to the deployed Worker origin, e.g. "https://kyc-api.<account>.workers.dev".
+   Leave empty to keep the original GitHub-only experience. */
+const API_BASE = "";
 /* ────────────────────────────────────────────────────────────────── */
 
 const RAW = `https://raw.githubusercontent.com/${REPO}/${BRANCH}`;
@@ -188,6 +257,7 @@ async function loadProposals() {
     const res = await fetch(`${RAW}/data/proposals.json`, { cache: "no-store" });
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
+    window.__kycLastProposals = data;
     if (!data.proposals || data.proposals.length === 0) {
       list.innerHTML = `<div class="empty">No open proposals yet.
         <a href="${HUB}/discussions/new?category=proposals">Submit the first one</a> —
@@ -207,6 +277,7 @@ async function loadProposals() {
     if (data.generatedAt)
       document.getElementById("updated").textContent =
         "Tally updated " + new Date(data.generatedAt).toLocaleString("en-IN");
+    if (window.kycAfterProposals) window.kycAfterProposals(data);
   } catch (e) {
     list.innerHTML = `<div class="empty">Couldn't load the tally right now.
       Proposals are always available directly on
@@ -260,5 +331,6 @@ loadManifesto();
 loadProposals();
 loadDraft();
 </script>
+<script src="portal.js"></script>
 </body>
 </html>

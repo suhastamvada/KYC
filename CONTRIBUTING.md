@@ -3,7 +3,8 @@
 ## Vote
 
 Open [Discussions → Proposals](../../discussions/categories/proposals) and
-react to any proposal:
+react to any proposal, or use the 👍 / 👎 buttons on suhastamvada.com after
+signing in with GitHub or Google (when the portal API is configured):
 
 - 👍 — I support including this in the draft
 - 👎 — I oppose including this in the draft
