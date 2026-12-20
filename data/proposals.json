@@ -1,15 +1,27 @@
 {
-  "generatedAt": "2026-12-19T21:15:33.092Z",
+  "generatedAt": "2026-12-20T04:57:11.119Z",
   "proposals": [
     {
       "title": "Computer based tests (CBT)",
       "url": "https://github.com/suhastamvada/KYC/discussions/1",
       "number": 1,
       "createdAt": "2026-07-23T03:43:27Z",
+      "lastEditedAt": "2026-07-23T03:43:27Z",
       "comments": 0,
       "up": 0,
       "down": 0,
-      "net": 0
+      "net": 0,
+      "githubUp": 0,
+      "githubDown": 0,
+      "googleUp": 0,
+      "googleDown": 0,
+      "amendments": {
+        "total": 0,
+        "amendments": 0,
+        "objections": 0
+      },
+      "sustainedSupport": null,
+      "anomalies": []
     }
   ]
 }
