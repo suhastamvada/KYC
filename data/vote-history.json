@@ -31,6 +31,22 @@
           "lastEditedAt": "2026-07-23T03:43:27Z"
         }
       ]
+    },
+    {
+      "at": "2026-12-20T17:19:27.589Z",
+      "proposals": [
+        {
+          "number": 1,
+          "up": 0,
+          "down": 0,
+          "net": 0,
+          "githubUp": 0,
+          "githubDown": 0,
+          "googleUp": 0,
+          "googleDown": 0,
+          "lastEditedAt": "2026-07-23T03:43:27Z"
+        }
+      ]
     }
   ]
 }
