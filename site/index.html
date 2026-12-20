@@ -1,10 +1,26 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>KYC — Know Your Citizen · India's future, drafted in public</title>
 <meta name="description" content="An open, version-controlled, citizen-drafted document of proposed reforms to India's education system. Read the draft, vote on proposals.">
+<script>
+(function () {
+  try {
+    var stored = localStorage.getItem("kyc-theme");
+    var manual = localStorage.getItem("kyc-theme-manual") === "1";
+    var seen = localStorage.getItem("kyc-theme-seen") === "1";
+    var theme = "light";
+    if (manual && (stored === "light" || stored === "dark")) theme = stored;
+    else if (seen && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) theme = "dark";
+    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.style.colorScheme = theme;
+  } catch (e) {
+    document.documentElement.setAttribute("data-theme", "light");
+  }
+})();
+</script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-CJ1CW079J6"></script>
 <script>
@@ -15,163 +31,121 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
-<style>
-  :root{
-    --paper:#FAF7F0; --ink:#1C2333; --rule:#DCD5C4; --omr:#C43A5B;
-    --marigold:#B87A17; --muted:#6E7280; --card:#FFFFFF;
-  }
-  *{box-sizing:border-box}
-  [hidden]{display:none !important}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0; background:var(--paper); color:var(--ink);
-    font-family:"Public Sans",system-ui,sans-serif; font-size:16px; line-height:1.65;
-  }
-  a{color:var(--omr); text-decoration-thickness:1px; text-underline-offset:2px}
-  a:focus-visible,button:focus-visible{outline:2px solid var(--omr); outline-offset:2px}
-  .wrap{max-width:960px; margin:0 auto; padding:0 20px}
-
-  /* Masthead — gazette */
-  header{border-bottom:1px solid var(--ink); margin-bottom:0}
-  .mast{padding:34px 0 22px; text-align:center;
-    border-bottom:4px double var(--ink)}
-  .mast .kicker{font-family:"IBM Plex Mono",monospace; font-size:12px;
-    letter-spacing:.14em; text-transform:uppercase; color:var(--muted)}
-  .mast h1{font-family:Spectral,serif; font-weight:700; font-size:clamp(30px,6vw,52px);
-    margin:10px 0 8px; line-height:1.1}
-  .mast .stamp{font-family:"IBM Plex Mono",monospace; font-size:13px; color:var(--ink)}
-  .mast .stamp b{color:var(--omr); font-weight:500}
-  .notice{font-size:13px; color:var(--muted); padding:8px 0 26px; text-align:center}
-
-  nav{display:flex; gap:22px; justify-content:center; flex-wrap:wrap; padding:12px 0;
-    font-family:"IBM Plex Mono",monospace; font-size:13px; letter-spacing:.06em;
-    text-transform:uppercase}
-  nav a{color:var(--ink); text-decoration:none; border-bottom:2px solid transparent; padding-bottom:2px}
-  nav a:hover{border-color:var(--omr)}
-
-  section{padding:44px 0 8px}
-  h2.sec{font-family:Spectral,serif; font-weight:600; font-size:26px; margin:0 0 4px}
-  .sec-sub{color:var(--muted); font-size:14px; margin:0 0 24px}
-
-  /* Proposals */
-  .prop{background:var(--card); border:1px solid var(--rule); border-radius:6px;
-    padding:18px 20px; margin-bottom:14px}
-  .prop h3{font-family:Spectral,serif; font-size:18px; font-weight:600; margin:0 0 6px; line-height:1.35}
-  .prop h3 a{color:var(--ink); text-decoration:none}
-  .prop h3 a:hover{color:var(--omr)}
-  .prop .meta{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted); margin-bottom:12px}
-  .tallyrow{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
-  .omr{display:flex; gap:6px}
-  .omr span{width:15px; height:15px; border-radius:50%; border:1.5px solid var(--ink);
-    display:inline-block; background:transparent; transition:background .5s ease}
-  .omr span.fill{background:var(--omr); border-color:var(--omr)}
-  .omr span.neg{border-style:dashed; border-color:var(--muted)}
-  .net{font-family:"IBM Plex Mono",monospace; font-size:14px}
-  .net b{color:var(--omr); font-weight:500}
-  .vote-link{margin-left:auto; font-size:14px}
-  .empty{border:1.5px dashed var(--rule); border-radius:6px; padding:26px 20px;
-    color:var(--muted); font-size:15px; background:transparent}
-  .updated{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted); margin-top:10px}
-
-  /* Portal (progressive enhancement when the Worker API is configured) */
-  .portal-bar{display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center;
-    padding:10px 0 0; font-size:14px}
-  .portal-bar .who{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted)}
-  button, .btn{
-    font-family:"Public Sans",system-ui,sans-serif; font-size:14px; cursor:pointer;
-    border:1px solid var(--ink); background:var(--card); color:var(--ink);
-    border-radius:4px; padding:6px 12px;
-  }
-  button.primary{background:var(--ink); color:var(--paper)}
-  button.vote{min-width:64px}
-  button.vote.active{background:var(--omr); border-color:var(--omr); color:#fff}
-  button:disabled{opacity:.5; cursor:not-allowed}
-  .form-card{background:var(--card); border:1px solid var(--rule); border-radius:6px;
-    padding:20px; margin:18px 0}
-  .form-card label, .amend-form label{display:block; font-size:13px; font-weight:600; margin:12px 0 4px}
-  .form-card input[type=text], .form-card textarea, .form-card select,
-  .amend-form input[type=text], .amend-form textarea, .amend-form select{
-    width:100%; border:1px solid var(--rule); border-radius:4px; padding:8px 10px;
-    font:inherit; background:var(--paper); color:var(--ink)
-  }
-  .form-card textarea, .amend-form textarea{min-height:88px; resize:vertical}
-  .hp{position:absolute; left:-10000px; width:1px; height:1px; overflow:hidden}
-  .hint{font-size:13px; color:var(--muted); margin:8px 0}
-  .status-line{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted); margin-top:8px}
-  .anomaly{color:var(--marigold); font-size:13px; margin-top:8px}
-  .clock{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted); margin-top:6px}
-  .drawer{border-top:1px dashed var(--rule); margin-top:12px; padding-top:12px}
-  .amend{border:1px solid var(--rule); border-radius:4px; padding:10px 12px; margin:8px 0; background:var(--paper)}
-  .amend .tag{font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--omr)}
-
-  /* Draft */
-  .draft-doc{background:var(--card); border:1px solid var(--rule); border-radius:6px;
-    padding:28px clamp(18px,4vw,44px); margin-bottom:18px}
-  .draft-doc h1{font-family:Spectral,serif; font-size:26px; border-bottom:1px solid var(--rule); padding-bottom:10px}
-  .draft-doc h2{font-family:Spectral,serif; font-size:20px; margin-top:34px}
-  .draft-doc blockquote{border-left:3px solid var(--marigold); margin:16px 0; padding:2px 16px; color:var(--muted); font-size:15px}
-  .draft-doc code{font-family:"IBM Plex Mono",monospace; font-size:14px; background:var(--paper); padding:1px 5px; border-radius:3px}
-  .draft-doc hr{border:none; border-top:1px solid var(--rule); margin:28px 0}
-
-  footer{border-top:4px double var(--ink); margin-top:56px; padding:22px 0 40px;
-    font-size:13px; color:var(--muted); text-align:center}
-  footer a{color:var(--muted)}
-
-  @media (prefers-reduced-motion: reduce){
-    html{scroll-behavior:auto}
-    .omr span{transition:none}
-  }
-</style>
+<script src="theme.js"></script>
 </head>
 <body>
+<a class="skip" href="#proposals">Skip to proposals</a>
 
-<header>
-  <div class="wrap">
-    <div class="mast">
-      <div class="kicker">Know Your Citizen · A public record</div>
-      <h1>KYC</h1>
-      <div class="stamp" style="margin-bottom:6px">India’s future, drafted in public</div>
-      <div class="stamp" id="stamp">Version <b>0.1</b> · Living draft · Amended monthly</div>
-    </div>
-    <nav aria-label="Sections">
-      <a href="#manifesto">Manifesto</a>
-      <a href="#proposals">Proposals</a>
-      <a href="#submit" id="nav-submit" hidden>Submit</a>
-      <a href="#draft">The Draft</a>
-      <a href="#how">How it works</a>
-    </nav>
-    <div class="portal-bar" id="portal-bar" hidden>
-      <span class="who" id="who">Not signed in</span>
-      <button type="button" id="btn-github">Sign in with GitHub</button>
-      <button type="button" id="btn-google">Sign in with Google</button>
-      <button type="button" id="btn-logout" hidden>Sign out</button>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#top">
+      <span class="brand-name">Know Your Citizen</span>
+      <span class="brand-label">Public Record</span>
+    </a>
+    <div class="topbar-actions">
+      <button type="button" class="icon-btn" id="btn-theme" aria-pressed="false" aria-label="Switch to dark mode">
+        <svg class="theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 14.5A8.5 8.5 0 1 1 9.5 3 7 7 0 0 0 21 14.5z"/></svg>
+        <svg class="theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <div class="portal-bar" id="portal-bar" hidden>
+        <span class="who" id="who">Not signed in</span>
+        <button type="button" class="ghost" id="btn-signin">Sign in</button>
+        <button type="button" class="ghost" id="btn-logout" hidden>Sign out</button>
+      </div>
+      <button type="button" class="primary" id="btn-new-proposal">New proposal</button>
     </div>
   </div>
 </header>
 
-<div class="wrap">
+<div class="wrap" id="top">
+  <div class="hero">
+    <h1>Draft laws in the open. Build sustained public consensus.</h1>
+    <p>Every proposal, amendment, and verified vote lives on an open civic record. Proposals that hold support for 21 consecutive days become eligible for the monthly merge into the Draft.</p>
+  </div>
+
   <p class="notice">Not affiliated with any government body or political party.
   Every vote, merge, and rule is public and auditable on
-  <a id="repo-link" href="#">GitHub</a>.</p>
+  <a id="repo-link" href="#">GitHub</a>.
+  Version <span id="stamp">0.1</span> · Living draft · Amended monthly.</p>
 
-  <section id="manifesto">
-    <h2 class="sec">Manifesto</h2>
-    <div id="manifesto-body"><div class="empty">Loading…</div></div>
-  </section>
+  <nav class="nav-row" aria-label="Sections">
+    <a href="#proposals">Proposals</a>
+    <a href="#submit" id="nav-submit" hidden>Submit</a>
+    <a href="#manifesto">Manifesto</a>
+    <a href="#draft">The Draft</a>
+    <a href="#how">How it works</a>
+    <a href="governance.html">Governance</a>
+  </nav>
 
   <section id="proposals">
     <h2 class="sec">Open proposals</h2>
-    <p class="sec-sub" id="prop-sub">Ranked by net support (👍 − 👎). Voting happens on GitHub — one account, one vote, publicly attributable.</p>
+    <p class="sec-sub" id="prop-sub">Ranked by net support. Voting happens on GitHub — one account, one vote, publicly attributable.</p>
+    <div class="filters" id="filters" role="toolbar" aria-label="Filter proposals">
+      <button type="button" class="filter-pill" data-filter="active" aria-pressed="true">Active (0)</button>
+      <button type="button" class="filter-pill" data-filter="quorum" aria-pressed="false">Reaching Quorum (0)</button>
+      <button type="button" class="filter-pill" data-filter="passed" aria-pressed="false">21-Day Passed (0)</button>
+    </div>
     <div id="prop-list" aria-live="polite">
       <div class="empty">Loading proposals…</div>
     </div>
     <div class="updated" id="updated"></div>
   </section>
 
-  <section id="submit" hidden>
-    <h2 class="sec">Submit a proposal</h2>
+  <section id="manifesto">
+    <h2 class="sec">Manifesto</h2>
+    <div id="manifesto-body"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section id="draft">
+    <h2 class="sec">The Draft</h2>
+    <p class="sec-sub">The consolidated document, amended monthly.</p>
+    <div id="draft-body"><div class="empty">Loading draft…</div></div>
+  </section>
+
+  <section id="how" class="how">
+    <h2 class="sec">How it works</h2>
+    <p>Anyone can <a id="link-propose" href="#">submit a proposal</a> using a
+    required structure: problem, evidence, proposed reform, tradeoffs, and
+    affected parties. The community votes and argues in public. Once a month,
+    proposals with sustained support and no unaddressed factual objections are
+    merged into the Draft under published
+    <a href="governance.html" target="_blank" rel="noopener">governance rules</a>,
+    with every decision logged in a
+    <a href="governance.html#changelog" target="_blank" rel="noopener">changelog</a>.
+    Vote counts inform merges; they never automate them.</p>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    Draft content CC BY 4.0 · Site &amp; workflows MIT ·
+    <a href="governance.html" target="_blank" rel="noopener">Governance &amp; changelog</a>
+  </div>
+</footer>
+
+<div class="overlay" id="signin-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="signin-title">
+    <div class="modal-head">
+      <h2 id="signin-title">Sign in</h2>
+      <button type="button" class="ghost" data-close="signin-modal">Close</button>
+    </div>
+    <p class="hint">Sign in with GitHub or Google to vote, propose, or file an amendment. Aadhaar verification is paused for this pilot.</p>
+    <div class="auth-actions">
+      <button type="button" class="primary" id="btn-github">Continue with GitHub</button>
+      <button type="button" id="btn-google">Continue with Google</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="submit" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="submit-title">
+    <div class="modal-head">
+      <h2 class="sec" id="submit-title">Submit a proposal</h2>
+      <button type="button" class="ghost" data-close="submit">Close</button>
+    </div>
     <p class="sec-sub">The same five-part template used on GitHub. The Worker opens a Discussion so the public record stays on GitHub.</p>
     <form class="form-card" id="proposal-form">
       <label for="p-title">Title</label>
@@ -195,34 +169,8 @@
       <button class="primary" type="submit">Submit proposal</button>
       <div class="status-line" id="proposal-status"></div>
     </form>
-  </section>
-
-  <section id="draft">
-    <h2 class="sec">The Draft</h2>
-    <p class="sec-sub">The consolidated document, amended monthly.</p>
-    <div id="draft-body"><div class="empty">Loading draft…</div></div>
-  </section>
-
-  <section id="how">
-    <h2 class="sec">How it works</h2>
-    <p>Anyone can <a id="link-propose" href="#">submit a proposal</a> using a
-    required structure: problem, evidence, proposed reform, tradeoffs, and
-    affected parties. The community votes and argues in public. Once a month,
-    proposals with sustained support and no unaddressed factual objections are
-    merged into the Draft under published
-    <a href="governance.html" target="_blank" rel="noopener">governance rules</a>,
-    with every decision logged in a
-    <a href="governance.html#changelog" target="_blank" rel="noopener">changelog</a>.
-    Vote counts inform merges; they never automate them.</p>
-  </section>
-</div>
-
-<footer>
-  <div class="wrap">
-    Draft content CC BY 4.0 · Site &amp; workflows MIT ·
-    <a href="governance.html" target="_blank" rel="noopener">Governance &amp; changelog</a>
   </div>
-</footer>
+</div>
 
 <script>
 /* ── Edit this one line after creating your repo ─────────────────── */
@@ -240,14 +188,138 @@ for (const [id, path] of Object.entries({
   "link-propose": "/discussions/new?category=proposals",
 })) document.getElementById(id).href = HUB + path;
 
+window.kycFilter = "active";
+
+function padNumber(n) {
+  return String(n).padStart(2, "0");
+}
+
+function clockFromProposal(p, tally) {
+  if (tally && tally.sustainedSupport) return tally.sustainedSupport;
+  const start = Date.parse(p.lastEditedAt || p.createdAt);
+  const days = Math.max(0, (Date.now() - start) / 86400000);
+  const net = tally ? tally.net : p.net;
+  return {
+    daysElapsed: Math.round(days * 10) / 10,
+    requiredDays: 21,
+    status: days >= 21 && net > 0 ? "sustained" : days >= 21 ? "not_supported" : "pending",
+    clockStartedAt: p.lastEditedAt || p.createdAt,
+  };
+}
+
+function statusCopy(clock) {
+  const days = clock.daysElapsed ?? 0;
+  const req = clock.requiredDays ?? 21;
+  const dayLabel = Math.min(Math.floor(days), req);
+  if (clock.status === "sustained") return { cls: "sustained", text: "Sustained support · Day " + req + " of " + req };
+  if (clock.status === "not_supported") return { cls: "", text: "21-day window complete · not supported" };
+  if (days >= 14 && days < 21) return { cls: "quorum", text: "Reaching quorum · Day " + dayLabel + " of " + req };
+  return { cls: "", text: "Open · Day " + dayLabel + " of " + req };
+}
+
+function quorumBlock(clock) {
+  const days = clock.daysElapsed ?? 0;
+  const req = clock.requiredDays ?? 21;
+  const pct = Math.max(0, Math.min(100, Math.round((days / req) * 100)));
+  return `<div class="quorum">
+    <div class="quorum-label"><span>21-day sustained quorum</span><strong>${days} / ${req} days · ${pct}%</strong></div>
+    <div class="quorum-track" role="progressbar" aria-valuemin="0" aria-valuemax="${req}" aria-valuenow="${Math.min(days, req)}">
+      <div class="quorum-fill" style="width:${pct}%"></div>
+    </div>
+  </div>`;
+}
+
+function proposalCard(p, opts) {
+  const t = opts && opts.tally;
+  const up = t ? t.up : p.up;
+  const down = t ? t.down : p.down;
+  const net = up - down;
+  const clock = clockFromProposal(p, t);
+  const status = statusCopy(clock);
+  const comments = p.comments || 0;
+  const amendments = (t && t.amendments && t.amendments.total) || (p.amendments && p.amendments.total) || 0;
+  const anomalies = (t && t.anomalies) || p.anomalies || [];
+  const interactive = Boolean(opts && opts.interactive);
+  const days = clock.daysElapsed ?? 0;
+  return `<article class="prop" data-number="${p.number}" data-days="${days}" data-net="${net}" data-status="${clock.status}">
+    <div class="prop-top">
+      <span class="badge">Proposal ${padNumber(p.number)}</span>
+      <span class="status-pill ${status.cls}">${status.text}</span>
+    </div>
+    <h3><a href="${p.url}">${escapeHtml(p.title)}</a></h3>
+    <div class="meta">${comments} comment${comments === 1 ? "" : "s"} · ${amendments} amendment${amendments === 1 ? "" : "s"} · opened ${new Date(p.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · net ${net >= 0 ? "+" + net : net}</div>
+    ${quorumBlock(clock)}
+    <div class="tallyrow">
+      ${interactive ? `
+        <button type="button" class="vote support" data-vote="up" aria-label="Support this proposal">Support · ${up}</button>
+        <button type="button" class="vote oppose" data-vote="down" aria-label="Oppose this proposal">Oppose · ${down}</button>
+        <a class="vote-link" href="${p.url}">Discuss on GitHub →</a>
+      ` : `
+        <span class="net">Support ${up} · Oppose ${down}</span>
+        <a class="vote-link" href="${p.url}">Vote &amp; discuss →</a>
+      `}
+    </div>
+    ${interactive ? `<div class="clock">21-day clock: ${clock.daysElapsed} / ${clock.requiredDays} days · ${clock.status}</div>` : ""}
+    ${anomalies.length ? `<div class="anomaly">Flagged for review: ${anomalies.map((a) => escapeHtml(a.detail || a.kind)).join("; ")}</div>` : ""}
+    ${interactive ? `<div class="drawer">
+      <button type="button" class="toggle-amend">Suggest amendment / factual objection</button>
+      <div class="amend-box" hidden></div>
+    </div>` : ""}
+  </article>`;
+}
+
+function matchesFilter(card, filter) {
+  const days = Number(card.getAttribute("data-days") || 0);
+  const net = Number(card.getAttribute("data-net") || 0);
+  if (filter === "quorum") return days >= 14 && days < 21 && net > 0;
+  if (filter === "passed") return days >= 21;
+  return true;
+}
+
+function updateFilterCounts() {
+  const cards = [...document.querySelectorAll("#prop-list .prop")];
+  const counts = {
+    active: cards.length,
+    quorum: cards.filter((c) => matchesFilter(c, "quorum")).length,
+    passed: cards.filter((c) => matchesFilter(c, "passed")).length,
+  };
+  document.querySelectorAll("#filters .filter-pill").forEach((btn) => {
+    const key = btn.getAttribute("data-filter");
+    const labels = { active: "Active", quorum: "Reaching Quorum", passed: "21-Day Passed" };
+    btn.textContent = labels[key] + " (" + counts[key] + ")";
+  });
+}
+
+function applyProposalFilter() {
+  const filter = window.kycFilter || "active";
+  const cards = [...document.querySelectorAll("#prop-list .prop")];
+  let visible = 0;
+  cards.forEach((card) => {
+    const show = matchesFilter(card, filter);
+    card.hidden = !show;
+    if (show) visible += 1;
+  });
+  let empty = document.getElementById("filter-empty");
+  if (!visible && cards.length) {
+    if (!empty) {
+      empty = document.createElement("div");
+      empty.id = "filter-empty";
+      empty.className = "empty";
+      document.getElementById("prop-list").appendChild(empty);
+    }
+    empty.hidden = false;
+    empty.textContent = "No proposals match this filter.";
+  } else if (empty) {
+    empty.hidden = true;
+  }
+  updateFilterCounts();
+}
+
+window.kycRenderProposalCard = proposalCard;
+window.kycApplyProposalFilter = applyProposalFilter;
+
 function omrStrip(up, down) {
-  const total = 10;
-  const ratio = (up + down) === 0 ? 0 : up / (up + down);
-  const filled = Math.round(ratio * total);
-  let html = '<div class="omr" role="img" aria-label="' + up + ' for, ' + down + ' against">';
-  for (let i = 0; i < total; i++)
-    html += `<span class="${i < filled ? "fill" : (up + down === 0 ? "neg" : "")}"></span>`;
-  return html + "</div>";
+  return `<span class="net">Support ${up} · Oppose ${down}</span>`;
 }
 
 async function loadProposals() {
@@ -263,16 +335,8 @@ async function loadProposals() {
         the template walks you through it.</div>`;
       return;
     }
-    list.innerHTML = data.proposals.map(p => `
-      <article class="prop">
-        <h3><a href="${p.url}">${escapeHtml(p.title)}</a></h3>
-        <div class="meta">#${p.number} · ${p.comments} comment${p.comments === 1 ? "" : "s"} · opened ${new Date(p.createdAt).toLocaleDateString("en-IN", {day:"numeric",month:"short",year:"numeric"})}</div>
-        <div class="tallyrow">
-          ${omrStrip(p.up, p.down)}
-          <span class="net"><b>${p.net >= 0 ? "+" + p.net : p.net}</b> net (${p.up} 👍 / ${p.down} 👎)</span>
-          <a class="vote-link" href="${p.url}">Vote &amp; discuss →</a>
-        </div>
-      </article>`).join("");
+    list.innerHTML = data.proposals.map((p) => proposalCard(p, { interactive: false })).join("");
+    applyProposalFilter();
     if (data.generatedAt)
       document.getElementById("updated").textContent =
         "Tally updated " + new Date(data.generatedAt).toLocaleString("en-IN");
@@ -311,7 +375,7 @@ async function loadDraft() {
 }
 
 function escapeHtml(s) {
-  return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 async function loadManifesto() {
@@ -319,12 +383,63 @@ async function loadManifesto() {
   try {
     const r = await fetch(`${RAW}/MANIFESTO.md`, { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
-    const md = (await r.text()).replace(/^#\s.*\n/, "");   // section heading is provided by the page
+    const md = (await r.text()).replace(/^#\s.*\n/, "");
     el.innerHTML = `<div class="draft-doc">${marked.parse(md)}</div>`;
   } catch (e) {
     el.innerHTML = `<div class="empty">Read the manifesto in the <a href="${HUB}/blob/main/MANIFESTO.md">repository</a>.</div>`;
   }
 }
+
+function openOverlay(id) {
+  const el = document.getElementById(id);
+  if (el) el.hidden = false;
+}
+
+function closeOverlay(id) {
+  const el = document.getElementById(id);
+  if (el) el.hidden = true;
+}
+
+document.getElementById("filters").addEventListener("click", (ev) => {
+  const btn = ev.target.closest(".filter-pill");
+  if (!btn) return;
+  window.kycFilter = btn.getAttribute("data-filter");
+  document.querySelectorAll("#filters .filter-pill").forEach((el) => {
+    el.setAttribute("aria-pressed", el === btn ? "true" : "false");
+  });
+  applyProposalFilter();
+});
+
+document.getElementById("btn-new-proposal").addEventListener("click", () => {
+  const submit = document.getElementById("submit");
+  if (window.kycPortalReady) openOverlay("submit");
+  else location.href = HUB + "/discussions/new?category=proposals";
+});
+
+document.getElementById("nav-submit").addEventListener("click", (ev) => {
+  ev.preventDefault();
+  if (window.kycPortalReady) openOverlay("submit");
+  else location.href = HUB + "/discussions/new?category=proposals";
+});
+
+document.getElementById("btn-signin").addEventListener("click", () => openOverlay("signin-modal"));
+
+document.querySelectorAll("[data-close]").forEach((btn) => {
+  btn.addEventListener("click", () => closeOverlay(btn.getAttribute("data-close")));
+});
+
+document.querySelectorAll(".overlay").forEach((overlay) => {
+  overlay.addEventListener("click", (ev) => {
+    if (ev.target === overlay) overlay.hidden = true;
+  });
+});
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    closeOverlay("signin-modal");
+    closeOverlay("submit");
+  }
+});
 
 loadManifesto();
 loadProposals();

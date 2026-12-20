@@ -16,6 +16,7 @@
   const btnGithub = document.getElementById("btn-github");
   const btnGoogle = document.getElementById("btn-google");
   const btnLogout = document.getElementById("btn-logout");
+  const btnSignin = document.getElementById("btn-signin");
   const submitNav = document.getElementById("nav-submit");
   const submitSection = document.getElementById("submit");
   const propSub = document.getElementById("prop-sub");
@@ -30,9 +31,9 @@
     state.config = await cfgRes.json();
     bar.hidden = false;
     submitNav.hidden = false;
-    submitSection.hidden = false;
+    window.kycPortalReady = true;
     propSub.textContent =
-      "Ranked by net support (👍 − 👎). Sign in with GitHub or Google to vote, propose, or file an amendment on this page. GitHub Discussions remain the public record.";
+      "Ranked by net support. Sign in with GitHub or Google to vote, propose, or file an amendment on this page. GitHub Discussions remain the public record.";
 
     if (state.config.turnstileSitekey) {
       await loadScript("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit");
@@ -75,21 +76,20 @@
 
   function paintAuth() {
     if (!state.user) {
-      who.textContent = "Not signed in · Aadhaar verification paused for this pilot";
+      who.textContent = "Not signed in";
+      if (btnSignin) btnSignin.hidden = false;
       btnGithub.hidden = false;
       btnGoogle.hidden = false;
       btnLogout.hidden = true;
       return;
     }
-    who.textContent =
-      state.user.displayName +
-      " · " +
-      state.user.provider +
-      " · tier " +
-      state.user.verificationTier;
+    who.textContent = state.user.displayName;
+    if (btnSignin) btnSignin.hidden = true;
     btnGithub.hidden = true;
     btnGoogle.hidden = true;
     btnLogout.hidden = false;
+    const modal = document.getElementById("signin-modal");
+    if (modal) modal.hidden = true;
   }
 
   async function refreshHistory() {
@@ -122,6 +122,9 @@
     list.innerHTML = data.proposals
       .map((p) => {
         const t = state.tallies[p.number];
+        if (window.kycRenderProposalCard) {
+          return window.kycRenderProposalCard(p, { tally: t, interactive: true });
+        }
         const up = t ? t.up : p.up;
         const down = t ? t.down : p.down;
         const net = up - down;
@@ -132,9 +135,9 @@
           <div class="meta">#${p.number} · ${p.comments} comment${p.comments === 1 ? "" : "s"} · opened ${new Date(p.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</div>
           <div class="tallyrow">
             ${omrStrip(up, down)}
-            <span class="net"><b>${net >= 0 ? "+" + net : net}</b> net (${up} 👍 / ${down} 👎)</span>
-            <button type="button" class="vote" data-vote="up" aria-label="Vote in favour">👍</button>
-            <button type="button" class="vote" data-vote="down" aria-label="Vote against">👎</button>
+            <span class="net"><b>${net >= 0 ? "+" + net : net}</b> net (${up} support / ${down} oppose)</span>
+            <button type="button" class="vote support" data-vote="up" aria-label="Support this proposal">Support · ${up}</button>
+            <button type="button" class="vote oppose" data-vote="down" aria-label="Oppose this proposal">Oppose · ${down}</button>
             <a class="vote-link" href="${p.url}">Discuss on GitHub →</a>
           </div>
           <div class="clock">${clockLabel(clock)}</div>
@@ -154,6 +157,15 @@
       });
       article.querySelector(".toggle-amend").addEventListener("click", () => toggleAmend(article, number));
     });
+    list.querySelectorAll(".prop").forEach((article) => {
+      const number = Number(article.getAttribute("data-number"));
+      const source = (data.proposals || []).find((p) => p.number === number);
+      const t = state.tallies[number];
+      const clock = t && t.sustainedSupport ? t.sustainedSupport : source ? clockFromHistory(source) : null;
+      const clockEl = article.querySelector(".clock");
+      if (clockEl && clock) clockEl.textContent = clockLabel(clock);
+    });
+    if (window.kycApplyProposalFilter) window.kycApplyProposalFilter();
   }
 
   function clockFromHistory(p) {
@@ -172,7 +184,8 @@
     const days = clock.daysElapsed ?? 0;
     const req = clock.requiredDays ?? 21;
     const trend = trendFor(clock);
-    return `21-day clock: ${days} / ${req} days · ${clock.status}${trend}`;
+    const status = String(clock.status || "").replace(/_/g, " ");
+    return `21-day clock: ${days} / ${req} days · ${status}${trend}`;
   }
 
   function trendFor(clock) {
@@ -182,7 +195,9 @@
 
   async function castVote(number, vote, article) {
     if (!state.user) {
-      alert("Sign in with GitHub or Google to vote.");
+      const modal = document.getElementById("signin-modal");
+      if (modal) modal.hidden = false;
+      else alert("Sign in with GitHub or Google to vote.");
       return;
     }
     const status = ensureStatus(article);
@@ -250,10 +265,10 @@
           (a) => `<div class="amend" data-id="${escapeHtml(a.id)}">
             <div class="tag">${escapeHtml(a.kind)} · ${escapeHtml(a.section)}</div>
             <div>${escapeHtml(a.body)}</div>
-            <div class="meta">${escapeHtml(a.author_display)} · ${a.up || 0} 👍 / ${a.down || 0} 👎
+            <div class="meta">${escapeHtml(a.author_display)} · ${a.up || 0} support / ${a.down || 0} oppose
               ${a.comment_url ? ` · <a href="${a.comment_url}">GitHub</a>` : ""}</div>
-            <button type="button" class="vote" data-vote="up">👍</button>
-            <button type="button" class="vote" data-vote="down">👎</button>
+            <button type="button" class="vote support" data-vote="up">Support</button>
+            <button type="button" class="vote oppose" data-vote="down">Oppose</button>
           </div>`,
         )
         .join("");
@@ -269,7 +284,9 @@
 
   async function castAmendVote(id, vote, card) {
     if (!state.user) {
-      alert("Sign in to vote on an amendment.");
+      const modal = document.getElementById("signin-modal");
+      if (modal) modal.hidden = false;
+      else alert("Sign in to vote on an amendment.");
       return;
     }
     try {
