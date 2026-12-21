@@ -170,11 +170,61 @@ describe("Worker mutations", () => {
     expect(body.proposal.anomalies.length).toBeGreaterThan(0);
     expect(body.proposal.sustainedSupport.status).toBe("sustained");
   });
+
+  it("records votes and amendments for a repository proposal without a GitHub discussion", async () => {
+    const google = await seedUser({ userHash: "g-repo", provider: "google", displayName: "Ada" });
+    const github = await seedUser({ userHash: "gh-repo", provider: "github", displayName: "octo" });
+
+    const googleVote = await vote(google, "up", 9001);
+    expect(googleVote.status).toBe(200);
+    const githubVote = await vote(github, "down", 9001);
+    expect(githubVote.status).toBe(200);
+
+    const stored = await env.DB.prepare(
+      "SELECT provider, vote, github_synced FROM votes WHERE discussion_number = 9001 ORDER BY provider",
+    ).all<{ provider: string; vote: string; github_synced: number }>();
+    expect(stored.results).toEqual([
+      { provider: "github", vote: "down", github_synced: 0 },
+      { provider: "google", vote: "up", github_synced: 0 },
+    ]);
+
+    const fields = await freshMutationFields();
+    const amend = await envFetch("/api/proposals/9001/amendments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: `kyc_session=${google}` },
+      body: JSON.stringify({
+        kind: "amendment",
+        section: "reform",
+        body: "Keep an offline appeal path.",
+        website: "",
+        ...fields,
+        turnstileToken: "x",
+      }),
+    });
+    expect(amend.status).toBe(200);
+    const amendment = await amend.json() as { amendment: { url: string; commentId: string | null } };
+    expect(amendment.amendment.url).toBe("");
+    expect(amendment.amendment.commentId).toBeNull();
+
+    const tally = await envFetch("/api/tally/9001");
+    expect(tally.status).toBe(200);
+    const body = await tally.json() as {
+      proposal: { up: number; down: number; url: string; portal: { countableUp: number; countableDown: number } };
+    };
+    expect(body.proposal.up).toBe(1);
+    expect(body.proposal.down).toBe(1);
+    expect(body.proposal.url).toBe("");
+    expect(body.proposal.portal.countableUp).toBe(1);
+    expect(body.proposal.portal.countableDown).toBe(1);
+
+    const discussion = await vote(google, "up", 1);
+    expect(discussion.status).toBe(200);
+  });
 });
 
-async function vote(cookie: string, direction: "up" | "down") {
+async function vote(cookie: string, direction: "up" | "down", number = 1) {
   const fields = await freshMutationFields();
-  return envFetch("/api/proposals/1/vote", {
+  return envFetch(`/api/proposals/${number}/vote`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Cookie: `kyc_session=${cookie}` },
     body: JSON.stringify({ vote: direction, website: "", ...fields, turnstileToken: "x" }),

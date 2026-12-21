@@ -92,35 +92,44 @@ jobs:
               }
             }
 
-            const proposals = githubProposals
-              .map(p => {
-                const extra = workerByNumber[p.number];
-                const googleUp = extra?.portal?.googleUp || 0;
-                const googleDown = extra?.portal?.googleDown || 0;
-                const up = p.githubUp + googleUp;
-                const down = p.githubDown + googleDown;
-                return {
-                  title: extra?.title || p.title,
-                  url: p.url,
-                  number: p.number,
-                  createdAt: p.createdAt,
-                  lastEditedAt: extra?.lastRevisionAt || p.lastEditedAt,
-                  comments: p.comments,
-                  up,
-                  down,
-                  net: up - down,
-                  githubUp: p.githubUp,
-                  githubDown: p.githubDown,
-                  googleUp,
-                  googleDown,
-                  amendments: extra?.amendments || { total: 0, amendments: 0, objections: 0 },
-                  sustainedSupport: extra?.sustainedSupport || null,
-                  anomalies: extra?.anomalies || [],
-                };
-              })
-              .sort((a, b) => b.net - a.net);
-
             const fs = require("fs");
+            const { mergeProposalLists } = require("./site/merge-proposals.js");
+
+            const githubMerged = githubProposals.map(p => {
+              const extra = workerByNumber[p.number];
+              const addUp = extra?.portal?.countableUp ?? extra?.portal?.googleUp ?? 0;
+              const addDown = extra?.portal?.countableDown ?? extra?.portal?.googleDown ?? 0;
+              const up = p.githubUp + addUp;
+              const down = p.githubDown + addDown;
+              return {
+                title: extra?.title || p.title,
+                url: p.url,
+                number: p.number,
+                createdAt: p.createdAt,
+                lastEditedAt: extra?.lastRevisionAt || p.lastEditedAt,
+                comments: p.comments,
+                up,
+                down,
+                net: up - down,
+                githubUp: p.githubUp,
+                githubDown: p.githubDown,
+                googleUp: extra?.portal?.googleUp || 0,
+                googleDown: extra?.portal?.googleDown || 0,
+                amendments: extra?.amendments || { total: 0, amendments: 0, objections: 0 },
+                sustainedSupport: extra?.sustainedSupport || null,
+                anomalies: extra?.anomalies || [],
+                source: "github",
+              };
+            });
+
+            let staticDoc = { proposals: [] };
+            try {
+              staticDoc = JSON.parse(fs.readFileSync("data/static-proposals.json", "utf8"));
+            } catch (err) {
+              core.warning(`Static proposals were not merged: ${err}`);
+            }
+            const proposals = mergeProposalLists(githubMerged, staticDoc, workerByNumber);
+
             fs.mkdirSync("data", { recursive: true });
             const generatedAt = new Date().toISOString();
             fs.writeFileSync(

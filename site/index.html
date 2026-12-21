@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KYC — Know Your Citizen · India's future, drafted in public</title>
-<meta name="description" content="An open, version-controlled, citizen-drafted document of proposed reforms to India's education system. Read the draft, vote on proposals.">
+<title>KYC — Know Your Citizen</title>
+<meta name="description" content="Open proposals for public reforms. Read each proposal in full, follow the vote count, and build verified public consensus.">
 <script>
 (function () {
   try {
@@ -62,27 +62,26 @@
 
 <div class="wrap" id="top">
   <div class="hero">
-    <h1>Draft laws in the open. Build sustained public consensus.</h1>
-    <p>Every proposal, amendment, and verified vote lives on an open civic record. Proposals that hold support for 21 consecutive days become eligible for the monthly merge into the Draft.</p>
+    <h1>Read the proposals. Build public consensus.</h1>
+    <p>Every proposal and every verified vote stays on an open record. Read the full text here. When support holds for 21 consecutive days, that record is what the community can point to.</p>
   </div>
 
   <p class="notice">Not affiliated with any government body or political party.
-  Every vote, merge, and rule is public and auditable on
+  Every vote and rule is public and auditable on
   <a id="repo-link" href="#">GitHub</a>.
-  Version <span id="stamp">0.1</span> · Living draft · Amended monthly.</p>
+  Version 0.1 · Open proposals.</p>
 
   <nav class="nav-row" aria-label="Sections">
     <a href="#proposals">Proposals</a>
     <a href="#submit" id="nav-submit" hidden>Submit</a>
     <a href="#manifesto">Manifesto</a>
-    <a href="#draft">The Draft</a>
     <a href="#how">How it works</a>
     <a href="governance.html">Governance</a>
   </nav>
 
   <section id="proposals">
     <h2 class="sec">Open proposals</h2>
-    <p class="sec-sub" id="prop-sub">Ranked by net support. Voting happens on GitHub — one account, one vote, publicly attributable.</p>
+    <p class="sec-sub" id="prop-sub">Ranked by support. The full text of each proposal is on this page.</p>
     <div class="filters" id="filters" role="toolbar" aria-label="Filter proposals">
       <button type="button" class="filter-pill" data-filter="active" aria-pressed="true">Active (0)</button>
       <button type="button" class="filter-pill" data-filter="quorum" aria-pressed="false">Reaching Quorum (0)</button>
@@ -99,32 +98,39 @@
     <div id="manifesto-body"><div class="empty">Loading…</div></div>
   </section>
 
-  <section id="draft">
-    <h2 class="sec">The Draft</h2>
-    <p class="sec-sub">The consolidated document, amended monthly.</p>
-    <div id="draft-body"><div class="empty">Loading draft…</div></div>
-  </section>
-
   <section id="how" class="how">
     <h2 class="sec">How it works</h2>
-    <p>Anyone can <a id="link-propose" href="#">submit a proposal</a> using a
-    required structure: problem, evidence, proposed reform, tradeoffs, and
-    affected parties. The community votes and argues in public. Once a month,
-    proposals with sustained support and no unaddressed factual objections are
-    merged into the Draft under published
-    <a href="governance.html" target="_blank" rel="noopener">governance rules</a>,
-    with every decision logged in a
-    <a href="governance.html#changelog" target="_blank" rel="noopener">changelog</a>.
-    Vote counts inform merges; they never automate them.</p>
+    <p>Anyone can <a id="link-propose" href="#">submit a proposal</a> with the
+    same five parts: problem, evidence, proposed reform, tradeoffs, and
+    affected parties. People vote and argue in public. A proposal that keeps
+    support, with no unaddressed factual objection, stays on this record under
+    the published
+    <a href="governance.html">governance rules</a>,
+    and every decision is logged in the
+    <a href="governance.html#changelog">changelog</a>.
+    Vote counts inform that record. They do not decide it on their own.</p>
   </section>
 </div>
 
 <footer>
   <div class="wrap">
-    Draft content CC BY 4.0 · Site &amp; workflows MIT ·
+    Content CC BY 4.0 · Site &amp; workflows MIT ·
     <a href="governance.html" target="_blank" rel="noopener">Governance &amp; changelog</a>
   </div>
 </footer>
+
+<div class="overlay" id="reader" hidden>
+  <div class="modal reader-modal" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+    <div class="modal-head">
+      <div>
+        <p class="badge" id="reader-kicker">Open proposal</p>
+        <h2 id="reader-title"></h2>
+      </div>
+      <button type="button" class="ghost" data-close="reader">Close</button>
+    </div>
+    <div id="reader-body"></div>
+  </div>
+</div>
 
 <div class="overlay" id="signin-modal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="signin-title">
@@ -172,6 +178,7 @@
   </div>
 </div>
 
+<script src="merge-proposals.js"></script>
 <script>
 /* ── Edit this one line after creating your repo ─────────────────── */
 const REPO = "suhastamvada/KYC";
@@ -194,6 +201,14 @@ function padNumber(n) {
   return String(n).padStart(2, "0");
 }
 
+function displayTitle(title) {
+  return String(title || "").replace(/^\[Proposal\]\s*/i, "");
+}
+
+function onGitHub(p) {
+  return typeof p.url === "string" && p.url.indexOf("/discussions/") !== -1;
+}
+
 function clockFromProposal(p, tally) {
   if (tally && tally.sustainedSupport) return tally.sustainedSupport;
   const start = Date.parse(p.lastEditedAt || p.createdAt);
@@ -207,32 +222,50 @@ function clockFromProposal(p, tally) {
   };
 }
 
+function supportDay(clock) {
+  const elapsed = clock.daysElapsed ?? 0;
+  const req = clock.requiredDays ?? 21;
+  if (elapsed < 1) return 1;
+  return Math.min(req, Math.floor(elapsed) + 1);
+}
+
 function statusCopy(clock) {
   const days = clock.daysElapsed ?? 0;
+  if (clock.status === "sustained") return { cls: "sustained", text: "Sustained support" };
+  if (clock.status === "not_supported") return { cls: "", text: "No sustained support" };
+  if (days >= 14 && days < 21) return { cls: "quorum", text: "Nearing 21 days" };
+  return { cls: "", text: "Gathering support" };
+}
+
+function quorumPhrase(clock) {
   const req = clock.requiredDays ?? 21;
-  const dayLabel = Math.min(Math.floor(days), req);
-  if (clock.status === "sustained") return { cls: "sustained", text: "Sustained support · Day " + req + " of " + req };
-  if (clock.status === "not_supported") return { cls: "", text: "21-day window complete · not supported" };
-  if (days >= 14 && days < 21) return { cls: "quorum", text: "Reaching quorum · Day " + dayLabel + " of " + req };
-  return { cls: "", text: "Open · Day " + dayLabel + " of " + req };
+  if (clock.status === "sustained") return "Held for 21 days";
+  if (clock.status === "not_supported") return "21-day mark passed";
+  return "Day " + supportDay(clock) + " of " + req;
 }
 
 function quorumBlock(clock) {
   const days = clock.daysElapsed ?? 0;
   const req = clock.requiredDays ?? 21;
-  const pct = Math.max(0, Math.min(100, Math.round((days / req) * 100)));
+  const pct = Math.max(0, Math.min(100, Math.round((Math.min(days, req) / req) * 100)));
+  const now = clock.status === "sustained" || clock.status === "not_supported" ? req : Math.min(days, req);
   return `<div class="quorum">
-    <div class="quorum-label"><span>21-day sustained quorum</span><strong>${days} / ${req} days · ${pct}%</strong></div>
-    <div class="quorum-track" role="progressbar" aria-valuemin="0" aria-valuemax="${req}" aria-valuenow="${Math.min(days, req)}">
+    <div class="quorum-label"><span>21-day support</span><strong>${quorumPhrase(clock)}</strong></div>
+    <div class="quorum-track" role="progressbar" aria-valuemin="0" aria-valuemax="${req}" aria-valuenow="${Math.round(now)}" aria-label="${escapeHtml(quorumPhrase(clock))}">
       <div class="quorum-fill" style="width:${pct}%"></div>
     </div>
   </div>`;
 }
 
+function countLabel(n, singular, plural, none) {
+  if (!n) return none;
+  return n + " " + (n === 1 ? singular : plural);
+}
+
 function proposalCard(p, opts) {
   const t = opts && opts.tally;
-  const up = t ? t.up : p.up;
-  const down = t ? t.down : p.down;
+  const up = t ? t.up : (p.up || 0);
+  const down = t ? t.down : (p.down || 0);
   const net = up - down;
   const clock = clockFromProposal(p, t);
   const status = statusCopy(clock);
@@ -241,28 +274,45 @@ function proposalCard(p, opts) {
   const anomalies = (t && t.anomalies) || p.anomalies || [];
   const interactive = Boolean(opts && opts.interactive);
   const days = clock.daysElapsed ?? 0;
-  return `<article class="prop" data-number="${p.number}" data-days="${days}" data-net="${net}" data-status="${clock.status}">
+  const github = onGitHub(p);
+  const repository = p.source === "repository" || !github;
+  const title = escapeHtml(displayTitle(p.title));
+  const heading = github ? `<a href="${escapeHtml(p.url)}">${title}</a>` : title;
+  const opened = new Date(p.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const hasBody = p.sections && (p.sections.problem || p.sections.reform);
+  const readControl = hasBody
+    ? `<button type="button" class="text-btn" data-read>Read full proposal</button>`
+    : (github ? `<a class="text-btn" href="${escapeHtml(p.url)}">Read full proposal on GitHub</a>` : "");
+  const votes = (up + down) === 0
+    ? `<span class="net">No votes yet</span>`
+    : `<span class="net">${up} support · ${down} oppose</span>`;
+  const discuss = github
+    ? `<a class="vote-link" href="${escapeHtml(p.url)}">${interactive ? "Discuss on GitHub" : "Vote and discuss on GitHub"}</a>`
+    : `<span class="vote-link quiet">No GitHub discussion yet</span>`;
+  const badge = repository && !github ? "Open proposal" : "Proposal " + padNumber(p.number);
+  return `<article class="prop" data-number="${p.number}" data-days="${days}" data-net="${net}" data-status="${clock.status}" data-source="${repository && !github ? "repository" : "github"}">
     <div class="prop-top">
-      <span class="badge">Proposal ${padNumber(p.number)}</span>
+      <span class="badge">${badge}</span>
       <span class="status-pill ${status.cls}">${status.text}</span>
     </div>
-    <h3><a href="${p.url}">${escapeHtml(p.title)}</a></h3>
-    <div class="meta">${comments} comment${comments === 1 ? "" : "s"} · ${amendments} amendment${amendments === 1 ? "" : "s"} · opened ${new Date(p.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · net ${net >= 0 ? "+" + net : net}</div>
+    <h3>${heading}</h3>
+    ${p.summary ? `<p class="prop-summary">${escapeHtml(p.summary)}</p>` : ""}
+    ${readControl}
+    <div class="meta">Opened ${opened} · ${countLabel(comments, "comment", "comments", "No comments")} · ${countLabel(amendments, "amendment", "amendments", "No amendments")}</div>
     ${quorumBlock(clock)}
     <div class="tallyrow">
       ${interactive ? `
         <button type="button" class="vote support" data-vote="up" aria-label="Support this proposal">Support · ${up}</button>
         <button type="button" class="vote oppose" data-vote="down" aria-label="Oppose this proposal">Oppose · ${down}</button>
-        <a class="vote-link" href="${p.url}">Discuss on GitHub →</a>
+        ${discuss}
       ` : `
-        <span class="net">Support ${up} · Oppose ${down}</span>
-        <a class="vote-link" href="${p.url}">Vote &amp; discuss →</a>
+        ${votes}
+        ${discuss}
       `}
     </div>
-    ${interactive ? `<div class="clock">21-day clock: ${clock.daysElapsed} / ${clock.requiredDays} days · ${clock.status}</div>` : ""}
     ${anomalies.length ? `<div class="anomaly">Flagged for review: ${anomalies.map((a) => escapeHtml(a.detail || a.kind)).join("; ")}</div>` : ""}
     ${interactive ? `<div class="drawer">
-      <button type="button" class="toggle-amend">Suggest amendment / factual objection</button>
+      <button type="button" class="toggle-amend">Suggest an amendment or factual objection</button>
       <div class="amend-box" hidden></div>
     </div>` : ""}
   </article>`;
@@ -318,59 +368,73 @@ function applyProposalFilter() {
 window.kycRenderProposalCard = proposalCard;
 window.kycApplyProposalFilter = applyProposalFilter;
 
-function omrStrip(up, down) {
-  return `<span class="net">Support ${up} · Oppose ${down}</span>`;
+const SECTION_ORDER = [
+  ["problem", "Problem"],
+  ["evidence", "Evidence"],
+  ["reform", "Proposed reform"],
+  ["tradeoffs", "Tradeoffs and risks"],
+  ["affected", "Affected parties"],
+];
+
+function renderMarkdown(text) {
+  const source = String(text || "").replace(/</g, "&lt;");
+  if (window.marked && typeof marked.parse === "function") return marked.parse(source);
+  return `<p>${escapeHtml(text)}</p>`;
+}
+
+function openReader(number) {
+  const data = window.__kycLastProposals;
+  const proposal = data && (data.proposals || []).find((item) => item.number === number);
+  if (!proposal || !proposal.sections) return;
+  const github = onGitHub(proposal);
+  document.getElementById("reader-kicker").textContent = github ? "Proposal " + padNumber(proposal.number) : "Open proposal";
+  document.getElementById("reader-title").textContent = displayTitle(proposal.title);
+  document.getElementById("reader-body").innerHTML = SECTION_ORDER.map(([key, label]) => {
+    const body = proposal.sections[key];
+    if (!body) return "";
+    return `<section class="reader-sec"><h3>${label}</h3><div class="reader-md">${renderMarkdown(body)}</div></section>`;
+  }).join("");
+  openOverlay("reader");
+  const close = document.querySelector("#reader [data-close]");
+  if (close) close.focus();
 }
 
 async function loadProposals() {
   const list = document.getElementById("prop-list");
   try {
-    const res = await fetch(`${RAW}/data/proposals.json`, { cache: "no-store" });
-    if (!res.ok) throw new Error(res.status);
-    const data = await res.json();
+    const [tallyRes, staticRes] = await Promise.all([
+      fetch(`${RAW}/data/proposals.json`, { cache: "no-store" }),
+      fetch(`${RAW}/data/static-proposals.json`, { cache: "no-store" }),
+    ]);
+    if (!tallyRes.ok && !staticRes.ok) throw new Error("unavailable");
+    const tally = tallyRes.ok ? await tallyRes.json() : { proposals: [] };
+    const staticDoc = staticRes.ok ? await staticRes.json() : { proposals: [] };
+    const merge = window.kycMergeProposals && window.kycMergeProposals.mergeProposalLists;
+    const proposals = merge ? merge(tally.proposals || [], staticDoc) : (tally.proposals || []);
+    const data = { generatedAt: tally.generatedAt || null, proposals };
     window.__kycLastProposals = data;
-    if (!data.proposals || data.proposals.length === 0) {
+    if (!proposals.length) {
       list.innerHTML = `<div class="empty">No open proposals yet.
         <a href="${HUB}/discussions/new?category=proposals">Submit the first one</a> —
         the template walks you through it.</div>`;
       return;
     }
-    list.innerHTML = data.proposals.map((p) => proposalCard(p, { interactive: false })).join("");
+    list.innerHTML = proposals.map((p) => proposalCard(p, { interactive: false })).join("");
     applyProposalFilter();
-    if (data.generatedAt)
-      document.getElementById("updated").textContent =
-        "Tally updated " + new Date(data.generatedAt).toLocaleString("en-IN");
+    if (data.generatedAt) {
+      const when = new Date(data.generatedAt);
+      if (!Number.isNaN(when.getTime())) {
+        document.getElementById("updated").textContent =
+          "Vote counts updated " + when.toLocaleString("en-IN", {
+            day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit",
+          });
+      }
+    }
     if (window.kycAfterProposals) window.kycAfterProposals(data);
   } catch (e) {
-    list.innerHTML = `<div class="empty">Couldn't load the tally right now.
-      Proposals are always available directly on
+    list.innerHTML = `<div class="empty">Couldn't load proposals right now.
+      They remain available on
       <a href="${HUB}/discussions/categories/proposals">GitHub Discussions</a>.</div>`;
-  }
-}
-
-const DRAFT_FILES_FALLBACK = ["00-preamble.md", "01-exam-integrity.md"];
-
-async function loadDraft() {
-  const body = document.getElementById("draft-body");
-  let files = DRAFT_FILES_FALLBACK;
-  try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/contents/draft?ref=${BRANCH}`);
-    if (res.ok) {
-      const items = await res.json();
-      files = items.filter(i => i.name.endsWith(".md")).map(i => i.name).sort();
-    }
-  } catch (e) { /* fall back to hardcoded list */ }
-  try {
-    const parts = await Promise.all(files.map(async f => {
-      const r = await fetch(`${RAW}/draft/${f}`, { cache: "no-store" });
-      return r.ok ? r.text() : "";
-    }));
-    const md = parts.filter(Boolean).join("\n\n---\n\n");
-    if (!md) throw new Error("empty");
-    body.innerHTML = `<div class="draft-doc">${marked.parse(md)}</div>`;
-  } catch (e) {
-    body.innerHTML = `<div class="empty">Couldn't load the draft here — read it
-      directly in the <a href="${HUB}/tree/main/draft">repository</a>.</div>`;
   }
 }
 
@@ -390,14 +454,21 @@ async function loadManifesto() {
   }
 }
 
+function syncModalLock() {
+  const open = [...document.querySelectorAll(".overlay")].some((el) => !el.hidden);
+  document.body.classList.toggle("modal-open", open);
+}
+
 function openOverlay(id) {
   const el = document.getElementById(id);
   if (el) el.hidden = false;
+  syncModalLock();
 }
 
 function closeOverlay(id) {
   const el = document.getElementById(id);
   if (el) el.hidden = true;
+  syncModalLock();
 }
 
 document.getElementById("filters").addEventListener("click", (ev) => {
@@ -408,6 +479,14 @@ document.getElementById("filters").addEventListener("click", (ev) => {
     el.setAttribute("aria-pressed", el === btn ? "true" : "false");
   });
   applyProposalFilter();
+});
+
+document.getElementById("prop-list").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-read]");
+  if (!btn) return;
+  const article = btn.closest(".prop");
+  if (!article) return;
+  openReader(Number(article.getAttribute("data-number")));
 });
 
 document.getElementById("btn-new-proposal").addEventListener("click", () => {
@@ -430,7 +509,7 @@ document.querySelectorAll("[data-close]").forEach((btn) => {
 
 document.querySelectorAll(".overlay").forEach((overlay) => {
   overlay.addEventListener("click", (ev) => {
-    if (ev.target === overlay) overlay.hidden = true;
+    if (ev.target === overlay) closeOverlay(overlay.id);
   });
 });
 
@@ -438,12 +517,12 @@ document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape") {
     closeOverlay("signin-modal");
     closeOverlay("submit");
+    closeOverlay("reader");
   }
 });
 
 loadManifesto();
 loadProposals();
-loadDraft();
 </script>
 <script src="portal.js"></script>
 </body>

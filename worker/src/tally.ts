@@ -1,4 +1,5 @@
 import { detectAnomalies, sustainedSupportStatus, type AnomalyFlag } from "./anomaly";
+import { isRepositoryProposalNumber } from "./ids";
 import {
   DISCUSSION_QUERY,
   countReaction,
@@ -14,7 +15,14 @@ export interface CombinedTally {
   lastRevisionAt: string;
   comments: number;
   github: { up: number; down: number };
-  portal: { up: number; down: number; googleUp: number; googleDown: number };
+  portal: {
+    up: number;
+    down: number;
+    googleUp: number;
+    googleDown: number;
+    countableUp: number;
+    countableDown: number;
+  };
   up: number;
   down: number;
   net: number;
@@ -51,8 +59,9 @@ export async function buildTally(env: Env, discussionNumber?: number): Promise<C
 }
 
 async function tallyOne(env: Env, number: number, local?: ProposalRow): Promise<CombinedTally> {
+  const repositoryHosted = isRepositoryProposalNumber(number);
   let discussion: GithubDiscussion | null = null;
-  if (env.GITHUB_BOT_TOKEN && env.GITHUB_MOCK !== "1") {
+  if (!repositoryHosted && env.GITHUB_BOT_TOKEN && env.GITHUB_MOCK !== "1") {
     try {
       const data = await githubGraphql<{ repository: { discussion: GithubDiscussion | null } }>(
         env.GITHUB_BOT_TOKEN,
@@ -79,11 +88,17 @@ async function tallyOne(env: Env, number: number, local?: ProposalRow): Promise<
   const googleVotes = portalVotes.filter((v) => v.provider === "google");
   const googleUp = googleVotes.filter((v) => v.vote === "up").length;
   const googleDown = googleVotes.filter((v) => v.vote === "down").length;
+  const unsyncedGithub = portalVotes.filter((v) => v.provider === "github" && !v.github_synced);
+  const unsyncedGithubUp = unsyncedGithub.filter((v) => v.vote === "up").length;
+  const unsyncedGithubDown = unsyncedGithub.filter((v) => v.vote === "down").length;
 
-  // GitHub reaction counts already include votes cast on GitHub and votes the
-  // portal synced as that GitHub user. Google votes live only in D1.
-  const up = githubUp + googleUp;
-  const down = githubDown + googleDown;
+  // GitHub reaction counts already include votes the portal synced for that
+  // GitHub user. Google votes, and GitHub votes that could not be synced
+  // because the proposal has no Discussion, are counted from D1.
+  const countableUp = googleUp + unsyncedGithubUp;
+  const countableDown = googleDown + unsyncedGithubDown;
+  const up = githubUp + countableUp;
+  const down = githubDown + countableDown;
 
   const byTier: CombinedTally["byTier"] = {};
   const byProvider: CombinedTally["byProvider"] = {};
@@ -114,8 +129,8 @@ async function tallyOne(env: Env, number: number, local?: ProposalRow): Promise<
 
   return {
     number,
-    title: discussion?.title || local?.title || `Discussion #${number}`,
-    url: discussion?.url || `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/discussions/${number}`,
+    title: discussion?.title || local?.title || (repositoryHosted ? `Proposal ${number}` : `Discussion #${number}`),
+    url: discussion?.url || (repositoryHosted ? "" : `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/discussions/${number}`),
     createdAt,
     lastRevisionAt,
     comments: discussion?.comments?.totalCount ?? 0,
@@ -125,6 +140,8 @@ async function tallyOne(env: Env, number: number, local?: ProposalRow): Promise<
       down: portalVotes.filter((v) => v.vote === "down").length,
       googleUp,
       googleDown,
+      countableUp,
+      countableDown,
     },
     up,
     down,
