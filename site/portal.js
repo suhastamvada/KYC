@@ -8,7 +8,6 @@
     user: null,
     config: null,
     tallies: {},
-    history: [],
   };
 
   const bar = document.getElementById("portal-bar");
@@ -33,7 +32,7 @@
     submitNav.hidden = false;
     window.kycPortalReady = true;
     propSub.textContent =
-      "Ranked by net support. Sign in with GitHub or Google to vote, propose, or file an amendment on this page. GitHub Discussions remain the public record.";
+      "Ranked by support. Sign in with GitHub or Google to vote. The full text stays on this page.";
 
     if (state.config.turnstileSitekey) {
       await loadScript("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit");
@@ -53,7 +52,6 @@
     };
 
     await refreshMe();
-    await refreshHistory();
     await refreshTallies();
     document.getElementById("proposal-form").addEventListener("submit", onSubmitProposal);
     paintAuth();
@@ -92,17 +90,6 @@
     if (modal) modal.hidden = true;
   }
 
-  async function refreshHistory() {
-    try {
-      const res = await fetch(RAW + "/data/vote-history.json", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      state.history = data.snapshots || [];
-    } catch {
-      state.history = [];
-    }
-  }
-
   async function refreshTallies() {
     try {
       const res = await fetch(api + "/api/tally", { credentials: "include" });
@@ -125,25 +112,14 @@
         if (window.kycRenderProposalCard) {
           return window.kycRenderProposalCard(p, { tally: t, interactive: true });
         }
-        const up = t ? t.up : p.up;
-        const down = t ? t.down : p.down;
-        const net = up - down;
-        const clock = t && t.sustainedSupport ? t.sustainedSupport : clockFromHistory(p);
-        const anomalies = (t && t.anomalies) || p.anomalies || [];
-        return `<article class="prop" data-number="${p.number}">
-          <h3><a href="${p.url}">${escapeHtml(p.title)}</a></h3>
-          <div class="meta">#${p.number} · ${p.comments} comment${p.comments === 1 ? "" : "s"} · opened ${new Date(p.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</div>
+        return `<article class="prop" data-number="${p.number}" data-source="${p.source === "repository" ? "repository" : "github"}">
+          <h3>${escapeHtml(p.title)}</h3>
           <div class="tallyrow">
-            ${omrStrip(up, down)}
-            <span class="net"><b>${net >= 0 ? "+" + net : net}</b> net (${up} support / ${down} oppose)</span>
-            <button type="button" class="vote support" data-vote="up" aria-label="Support this proposal">Support · ${up}</button>
-            <button type="button" class="vote oppose" data-vote="down" aria-label="Oppose this proposal">Oppose · ${down}</button>
-            <a class="vote-link" href="${p.url}">Discuss on GitHub →</a>
+            <button type="button" class="vote support" data-vote="up" aria-label="Support this proposal">Support</button>
+            <button type="button" class="vote oppose" data-vote="down" aria-label="Oppose this proposal">Oppose</button>
           </div>
-          <div class="clock">${clockLabel(clock)}</div>
-          ${anomalies.length ? `<div class="anomaly">Flagged for review: ${anomalies.map((a) => escapeHtml(a.detail || a.kind)).join("; ")}</div>` : ""}
           <div class="drawer">
-            <button type="button" class="toggle-amend">Suggest amendment / factual objection</button>
+            <button type="button" class="toggle-amend">Suggest an amendment or factual objection</button>
             <div class="amend-box" hidden></div>
           </div>
         </article>`;
@@ -157,40 +133,7 @@
       });
       article.querySelector(".toggle-amend").addEventListener("click", () => toggleAmend(article, number));
     });
-    list.querySelectorAll(".prop").forEach((article) => {
-      const number = Number(article.getAttribute("data-number"));
-      const source = (data.proposals || []).find((p) => p.number === number);
-      const t = state.tallies[number];
-      const clock = t && t.sustainedSupport ? t.sustainedSupport : source ? clockFromHistory(source) : null;
-      const clockEl = article.querySelector(".clock");
-      if (clockEl && clock) clockEl.textContent = clockLabel(clock);
-    });
     if (window.kycApplyProposalFilter) window.kycApplyProposalFilter();
-  }
-
-  function clockFromHistory(p) {
-    const start = Date.parse(p.lastEditedAt || p.createdAt);
-    const days = Math.max(0, (Date.now() - start) / 86400000);
-    return {
-      daysElapsed: Math.round(days * 10) / 10,
-      requiredDays: 21,
-      status: days >= 21 && p.net > 0 ? "sustained" : days >= 21 ? "not_supported" : "pending",
-      clockStartedAt: p.lastEditedAt || p.createdAt,
-    };
-  }
-
-  function clockLabel(clock) {
-    if (!clock) return "";
-    const days = clock.daysElapsed ?? 0;
-    const req = clock.requiredDays ?? 21;
-    const trend = trendFor(clock);
-    const status = String(clock.status || "").replace(/_/g, " ");
-    return `21-day clock: ${days} / ${req} days · ${status}${trend}`;
-  }
-
-  function trendFor(clock) {
-    if (!state.history.length) return "";
-    return " · history snapshots: " + state.history.length;
   }
 
   async function castVote(number, vote, article) {
@@ -211,8 +154,13 @@
         body: JSON.stringify({ vote, website: "", ...guards }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.reason || data.error || res.status);
-      status.textContent = data.vote ? "Vote recorded: " + data.vote : "Vote cleared";
+      if (!res.ok) {
+        if (article.getAttribute("data-source") === "repository" && res.status >= 500) {
+          throw new Error("This proposal has no GitHub Discussion yet, and the live API still requires one. Your vote was not recorded. Other proposals can still be voted on.");
+        }
+        throw new Error(data.reason || data.error || res.status);
+      }
+      status.textContent = data.vote ? "Vote recorded." : "Vote cleared.";
       await refreshTallies();
       if (window.__kycLastProposals) renderEnhanced(window.__kycLastProposals);
     } catch (err) {
@@ -364,8 +312,16 @@
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.reason || data.error || res.status);
-      status.textContent = "Posted to the GitHub discussion.";
+      if (!res.ok) {
+        const article = box.closest(".prop");
+        if (article && article.getAttribute("data-source") === "repository" && res.status >= 500) {
+          throw new Error("This proposal has no GitHub Discussion yet, so the amendment was not saved. Other proposals are unchanged.");
+        }
+        throw new Error(data.reason || data.error || res.status);
+      }
+      status.textContent = data.amendment && data.amendment.url
+        ? "Posted to the GitHub discussion."
+        : "Amendment recorded on this proposal.";
       form.reset();
       await loadAmendments(number, box.querySelector(".amend-list"));
     } catch (err) {

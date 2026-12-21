@@ -1,4 +1,5 @@
 import { decryptSecret, randomHex } from "./crypto";
+import { isRepositoryProposalNumber } from "./ids";
 import {
   ADD_DISCUSSION_COMMENT_MUTATION,
   ADD_REACTION_MUTATION,
@@ -109,8 +110,9 @@ export async function castProposalVote(
   const discussionId = await resolveDiscussionId(env, discussionNumber);
   const meta = cfMeta(request);
   const now = new Date().toISOString();
+  const syncToGithub = Boolean(discussionId) && user.provider === "github" && env.GITHUB_MOCK !== "1";
 
-  if (user.provider === "github" && env.GITHUB_MOCK !== "1") {
+  if (syncToGithub && discussionId) {
     const token = await githubAccessToken(env, user.encrypted_token);
     if (!token) throw new Error("GitHub session is missing an access token; sign in again");
     await syncGithubReaction(token, discussionId, existing?.vote ?? null, vote);
@@ -148,7 +150,7 @@ export async function castProposalVote(
       meta.asn,
       meta.asOrganization,
       meta.colo,
-      user.provider === "github" ? 1 : 0,
+      syncToGithub ? 1 : 0,
       existing ? now : now,
       now,
     )
@@ -164,19 +166,29 @@ export async function submitAmendment(
   discussionNumber: number,
   input: { kind: "amendment" | "objection"; section: string; body: string },
 ) {
-  const { token, asUser } = await actingGithubToken(env, user);
   const discussionId = await resolveDiscussionId(env, discussionNumber);
-  const attribution = asUser ? undefined : `${user.display_name} (Google sign-in, verification_tier=${user.verification_tier})`;
-  const commentBody = formatAmendmentBody({ ...input, attribution });
+  let comment: { id: string | null; url: string; createdAt: string } = {
+    id: null,
+    url: "",
+    createdAt: new Date().toISOString(),
+  };
 
-  let comment = { id: `DC_mock_${randomHex(6)}`, url: "", createdAt: new Date().toISOString() };
-  if (env.GITHUB_MOCK !== "1") {
-    const created = await githubGraphql<{
-      addDiscussionComment: { comment: { id: string; url: string; createdAt: string } };
-    }>(token, ADD_DISCUSSION_COMMENT_MUTATION, { discussionId, body: commentBody });
-    comment = created.addDiscussionComment.comment;
-  } else {
-    comment.url = `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/discussions/${discussionNumber}`;
+  if (discussionId) {
+    const { token, asUser } = await actingGithubToken(env, user);
+    const attribution = asUser ? undefined : `${user.display_name} (Google sign-in, verification_tier=${user.verification_tier})`;
+    const commentBody = formatAmendmentBody({ ...input, attribution });
+    if (env.GITHUB_MOCK !== "1") {
+      const created = await githubGraphql<{
+        addDiscussionComment: { comment: { id: string; url: string; createdAt: string } };
+      }>(token, ADD_DISCUSSION_COMMENT_MUTATION, { discussionId, body: commentBody });
+      comment = created.addDiscussionComment.comment;
+    } else {
+      comment = {
+        id: `DC_mock_${randomHex(6)}`,
+        url: `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/discussions/${discussionNumber}`,
+        createdAt: new Date().toISOString(),
+      };
+    }
   }
 
   const id = randomHex(12);
@@ -290,7 +302,8 @@ export async function recordRevision(env: Env, user: SessionUser, discussionNumb
   return { discussionNumber, lastRevisionAt: now };
 }
 
-async function resolveDiscussionId(env: Env, number: number): Promise<string> {
+async function resolveDiscussionId(env: Env, number: number): Promise<string | null> {
+  if (isRepositoryProposalNumber(number)) return null;
   const local = await env.DB.prepare("SELECT discussion_id FROM proposals WHERE discussion_number = ?")
     .bind(number)
     .first<{ discussion_id: string }>();
@@ -302,8 +315,7 @@ async function resolveDiscussionId(env: Env, number: number): Promise<string> {
     DISCUSSION_QUERY,
     { owner: env.GITHUB_OWNER, name: env.GITHUB_REPO, number },
   );
-  if (!data.repository.discussion) throw new Error("Discussion not found");
-  return data.repository.discussion.id;
+  return data.repository.discussion?.id ?? null;
 }
 
 async function syncGithubReaction(
