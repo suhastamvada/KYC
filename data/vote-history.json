@@ -399,6 +399,44 @@
           "lastEditedAt": "2026-12-21T00:00:00.000Z"
         }
       ]
+    },
+    {
+      "at": "2026-12-24T22:51:53.127Z",
+      "proposals": [
+        {
+          "number": 1,
+          "up": 0,
+          "down": 0,
+          "net": 0,
+          "githubUp": 0,
+          "githubDown": 0,
+          "googleUp": 0,
+          "googleDown": 0,
+          "lastEditedAt": "2026-07-23T03:43:27Z"
+        },
+        {
+          "number": 9001,
+          "up": 0,
+          "down": 0,
+          "net": 0,
+          "githubUp": 0,
+          "githubDown": 0,
+          "googleUp": 0,
+          "googleDown": 0,
+          "lastEditedAt": "2026-12-21T00:00:00.000Z"
+        },
+        {
+          "number": 9002,
+          "up": 0,
+          "down": 0,
+          "net": 0,
+          "githubUp": 0,
+          "githubDown": 0,
+          "googleUp": 0,
+          "googleDown": 0,
+          "lastEditedAt": "2026-12-21T00:00:00.000Z"
+        }
+      ]
     }
   ]
 }
